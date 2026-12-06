@@ -1,0 +1,4 @@
+station_id,station_name,city,country,region,latitude,longitude,population,commissioning_date
+2178,Paris Centre,Paris,FR,Ile-de-France,48.8566,2.3522,2148000,2019-03-01
+2178,Paris Centre, PARIS ,France,Ile-de-France,"48,8566",2.3522,2 148 000,01/03/2019
+3051,Lyon Gerland,lyon,FR,Auvergne-Rhone-Alpes,45.7578,4.8320,N/A,2021-13-45

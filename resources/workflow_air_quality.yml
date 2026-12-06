@@ -1,0 +1,41 @@
+# Workflow quotidien 00:00 UTC : Bronze -> Silver -> Gold (-> ML optionnel), alerte e-mail en cas d'échec.
+# Pas de job_clusters : les tâches notebook tournent en serverless si le workspace l'active.
+resources:
+  jobs:
+    workflow_airquality_etl:
+      name: Workflow_AirQuality_ETL
+      schedule:
+        quartz_cron_expression: "0 0 0 * * ?"
+        timezone_id: UTC
+        pause_status: UNPAUSED
+      email_notifications:
+        on_failure: ["${var.alert_email}"]
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      tasks:
+        - task_key: Ingestion_Bronze
+          notebook_task:
+            notebook_path: ../notebooks/01_ingestion_bronze.py
+            base_parameters:
+              batch_id: "{{job.run_id}}"
+              days_back: "2"
+          max_retries: 1
+          min_retry_interval_millis: 300000
+        - task_key: Transformation_Silver
+          depends_on: [{task_key: Ingestion_Bronze}]
+          notebook_task:
+            notebook_path: ../notebooks/02_transformation_silver.py
+        - task_key: Aggregation_Gold
+          depends_on: [{task_key: Transformation_Silver}]
+          notebook_task:
+            notebook_path: ../notebooks/03_aggregation_gold.sql
+        - task_key: Dashboard_Views
+          depends_on: [{task_key: Aggregation_Gold}]
+          notebook_task:
+            notebook_path: ../notebooks/05_dashboard_views.sql
+        # Bonus : décommenter une fois les parties 1 à 6 validées
+        # - task_key: ML_Forecast
+        #   depends_on: [{task_key: Aggregation_Gold}]
+        #   notebook_task:
+        #     notebook_path: ../notebooks/04_ml_forecast.py

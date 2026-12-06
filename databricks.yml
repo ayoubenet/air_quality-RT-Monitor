@@ -1,0 +1,20 @@
+# Databricks Asset Bundle : déploie le workflow depuis ce dépôt
+#   databricks bundle validate && databricks bundle deploy -t dev
+bundle:
+  name: air_quality_rt_monitor
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catalogue Unity Catalog du projet
+    default: tp_decisionnel_dbx_projet_collab
+  alert_email:
+    description: Adresse e-mail qui reçoit les alertes d'échec
+    default: votre.adresse@exemple.com
+
+targets:
+  dev:
+    mode: development
+    default: true
