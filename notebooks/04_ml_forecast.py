@@ -47,6 +47,38 @@ with mlflow.start_run(run_name="xgb_pm25"):
         registered_model_name=f"{CATALOG}.gold.pm25_forecaster")
 # COMMAND ----------
 
-# TODO : alias "champion" sur la dernière version, puis scoring → gold.forecast_pm25
-# from mlflow import MlflowClient
-# MlflowClient().set_registered_model_alias(f"{CATALOG}.gold.pm25_forecaster", "champion", <version>)
+# Alias "champion" sur la version qui vient d'être enregistrée
+from mlflow import MlflowClient
+import pandas as pd
+MODEL = f"{CATALOG}.gold.pm25_forecaster"
+client = MlflowClient()
+version = max(int(v.version) for v in client.search_model_versions(f"name='{MODEL}'"))
+client.set_registered_model_alias(MODEL, "champion", version)
+print(f"{MODEL} v{version} -> champion")
+
+# COMMAND ----------
+
+# Scoring : prévision de l'heure suivante pour chaque station, à partir de son historique
+champion = mlflow.xgboost.load_model(f"models:/{MODEL}@champion")
+rows = []
+for station_key, g in df.groupby("station_key"):
+    g = g.sort_values("ts")
+    if len(g) < 24:
+        continue
+    last = g.iloc[-1]
+    nxt = last["ts"] + pd.Timedelta(hours=1)
+    vals = g["value"].to_numpy()
+    rows.append({"station_key": int(station_key), "forecast_for": nxt,
+                 "hour": nxt.hour, "dow": nxt.isoweekday() % 7 + 1,   # même convention que dayofweek Spark
+                 "lag_1": vals[-1], "lag_3": vals[-3], "lag_24": vals[-24], "roll_24": vals[-24:].mean(),
+                 "temperature_c": last["temperature_c"], "humidity_pct": last["humidity_pct"],
+                 "wind_speed_kmh": last["wind_speed_kmh"], "precipitation_mm": last["precipitation_mm"]})
+scoring = pd.DataFrame(rows)
+scoring["predicted_value"] = champion.predict(scoring[FEATS]).astype(float)
+scoring["model_version"] = str(version)
+
+(spark.createDataFrame(scoring[["station_key", "forecast_for", "predicted_value", "model_version"]])
+   .withColumn("forecast_for", F.col("forecast_for").cast("timestamp"))
+   .withColumn("_processed_at", F.current_timestamp())
+   .write.mode("append").saveAsTable(f"{CATALOG}.gold.forecast_pm25"))
+display(spark.table(f"{CATALOG}.gold.forecast_pm25").orderBy(F.col("_processed_at").desc()))

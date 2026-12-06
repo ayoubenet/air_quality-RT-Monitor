@@ -34,12 +34,14 @@ flowchart LR
 │   └── workflow_air_quality.yml      # Job quotidien 00:00 UTC + alerte e-mail
 ├── notebooks/
 │   ├── 00_setup.sql                  # Catalogue, schémas, volume raw_landing
+│   ├── 00b_generate_stations_csv.py  # Stations OpenAQ -> CSV avec défauts injectés
 │   ├── 01_ingestion_bronze.py        # OpenAQ + Open-Meteo + CSV -> bronze.*
 │   ├── 02_transformation_silver.py   # Typage, nettoyage, dédoublonnage, jointure météo
 │   ├── 03_aggregation_gold.sql       # Étoile : fact_air_quality + 3 dimensions, PK/FK, clustering
-│   ├── 04_ml_forecast.py             # Bonus : XGBoost + MLflow (UC)
+│   ├── 04_ml_forecast.py             # Bonus : XGBoost + MLflow (UC), alias champion, gold.forecast_pm25
 │   ├── 05_dashboard_views.sql        # Vues SQL du dashboard
-│   └── 06_drift_monitoring.py        # Bonus : Lakehouse Monitoring
+│   ├── 06_drift_monitoring.py        # Bonus : Lakehouse Monitoring
+│   └── 07_quality_checks.sql         # Comptages, dédoublonnage, imputations, FK orphelines
 ├── data/
 │   └── stations_cities_sample.csv    # Exemple de lignes « sales » du référentiel
 └── docs/
@@ -60,10 +62,11 @@ Liquid clustering sur `(date_key, station_key)`, `OPTIMIZE` + `ANALYZE` à chaqu
    databricks secrets create-scope air_quality
    databricks secrets put-secret air_quality openaq_api_key
    ```
-3. **CSV** : générer la liste des stations OpenAQ, la « salir » (voir `data/stations_cities_sample.csv`
-   et la section 3 du plan), puis la déposer dans
+3. **CSV** : lancer `notebooks/00b_generate_stations_csv.py`. Il récupère les stations OpenAQ, injecte
+   les défauts de qualité (voir `data/stations_cities_sample.csv` et la section 3 du plan) et dépose
    `/Volumes/<catalog>/bronze/raw_landing/stations_csv/stations_cities.csv`.
-4. **Premier chargement** : lancer `01` → `02` → `03` → `05` à la main avec `days_back = 30`.
+4. **Premier chargement** : lancer `01` → `02` → `03` → `05` à la main avec `days_back = 30`,
+   puis `07` pour vérifier la qualité (et prendre les captures).
 5. **Workflow** : soit créer le job dans l'interface (voir le plan, section 7), soit déployer le bundle :
    ```bash
    databricks bundle validate

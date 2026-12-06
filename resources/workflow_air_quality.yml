@@ -34,6 +34,10 @@ resources:
           depends_on: [{task_key: Aggregation_Gold}]
           notebook_task:
             notebook_path: ../notebooks/05_dashboard_views.sql
+        - task_key: Quality_Checks
+          depends_on: [{task_key: Aggregation_Gold}]
+          notebook_task:
+            notebook_path: ../notebooks/07_quality_checks.sql
         # Bonus : décommenter une fois les parties 1 à 6 validées
         # - task_key: ML_Forecast
         #   depends_on: [{task_key: Aggregation_Gold}]
