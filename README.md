@@ -31,7 +31,8 @@ flowchart LR
 ```
 ├── databricks.yml                    # Databricks Asset Bundle
 ├── resources/
-│   └── workflow_air_quality.yml      # Job quotidien 00:00 UTC + alerte e-mail
+│   ├── workflow_air_quality.yml      # Job quotidien 00:00 UTC + alerte e-mail
+│   └── live_air_quality.yml          # Job temps réel toutes les 15 min
 ├── notebooks/
 │   ├── 00_setup.sql                  # Catalogue, schémas, volume raw_landing
 │   ├── 00b_generate_stations_csv.py  # Stations OpenAQ -> CSV avec défauts injectés
@@ -41,11 +42,14 @@ flowchart LR
 │   ├── 04_ml_forecast.py             # Bonus : XGBoost + MLflow (UC), alias champion, gold.forecast_pm25
 │   ├── 05_dashboard_views.sql        # Vues SQL du dashboard
 │   ├── 06_drift_monitoring.py        # Bonus : Lakehouse Monitoring
-│   └── 07_quality_checks.sql         # Comptages, dédoublonnage, imputations, FK orphelines
+│   ├── 07_quality_checks.sql         # Comptages, dédoublonnage, imputations, FK orphelines
+│   ├── 08_live_producer.py           # Temps réel : OpenAQ /latest + météo actuelle -> JSON (15 min)
+│   └── 09_live_processing.py         # Auto Loader -> tables et vues live du dashboard
 ├── data/
 │   └── stations_cities_sample.csv    # Exemple de lignes « sales » du référentiel
 └── docs/
-    └── plan_projet.md                # Plan de projet détaillé
+    ├── plan_projet.md                # Plan de projet détaillé
+    └── demo_temps_reel.md            # Job live + dashboard live + déroulé de démo
 ```
 
 ## Modèle Gold
@@ -73,6 +77,8 @@ Liquid clustering sur `(date_key, station_key)`, `OPTIMIZE` + `ANALYZE` à chaqu
    databricks bundle deploy -t dev --var="alert_email=vous@exemple.com"
    ```
 6. **Dashboard** : Dashboards → Create dashboard sur le SQL Warehouse, à partir des vues `gold.*`.
+
+7. **Temps réel** : job `AirQuality_Live` toutes les 15 min, voir [`docs/demo_temps_reel.md`](docs/demo_temps_reel.md).
 
 Tous les notebooks lisent le catalogue depuis le paramètre `catalog` : un seul endroit à changer.
 

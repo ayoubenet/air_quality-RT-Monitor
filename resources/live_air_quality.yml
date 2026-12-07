@@ -1,0 +1,26 @@
+# Flux quasi temps réel pour la démo : toutes les 15 min, producteur (API) -> Auto Loader -> vues live.
+# À créer dans l'interface (Jobs & Pipelines -> Create job) ou via `databricks bundle deploy`.
+resources:
+  jobs:
+    airquality_live:
+      name: AirQuality_Live
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: "0 0/15 * * * ?"
+        timezone_id: UTC
+        pause_status: UNPAUSED
+      email_notifications:
+        on_failure: ["${var.alert_email}"]
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      tasks:
+        - task_key: Live_Producer
+          notebook_task:
+            notebook_path: ../notebooks/08_live_producer.py
+          max_retries: 1
+          min_retry_interval_millis: 60000
+        - task_key: Live_Processing
+          depends_on: [{task_key: Live_Producer}]
+          notebook_task:
+            notebook_path: ../notebooks/09_live_processing.py
